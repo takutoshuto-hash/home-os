@@ -1,0 +1,87 @@
+{
+  "_note": "よくある家族（共働きの夫婦＋小学生2人・戸建・太陽光5kW＋蓄電池）。出典は research/16（統計）と research/18（起きやすさ・蓄電池・架空の料金表）。[統計]=出典の値、[計算]=出典から計算、[推測]=こちらで決めた値。",
+  "household_id": "family-01",
+  "people": {
+    "husband": {"leave": 470, "return_bins": [[1020, 1080, 0.214], [1080, 1140, 0.232], [1140, 1200, 0.216], [1200, 1260, 0.145], [1260, 1320, 0.078], [1320, 1440, 0.115]],
+                "_src": "出勤 7:52 [統計 社会生活基本調査2021 第31表]、帰宅の分布 [統計 第36・37表 共働きの夫]"},
+    "wife": {"leave": 510, "return_bins": [[960, 1080, 0.66], [1080, 1140, 0.194], [1140, 1200, 0.064], [1200, 1260, 0.026], [1260, 1320, 0.019], [1320, 1380, 0.036]],
+             "_src": "帰宅の分布 [統計 第37表 共働きの妻]。18時前は 16:00〜18:00 に一様 [推測]"},
+    "kids": {"leave": 465, "return": 945, "_src": "小学生の登校 7:45・下校 15:45 [推測]"}
+  },
+  "late": {"eats_out_if_after": 1260, "eats_out_p": 0.6, "notice_p": 0.7, "notice_from": 990, "notice_to": 1050,
+           "_src": "21時以降の帰宅は出勤日の約19% [統計]。外で食べる割合 0.6・17時ごろの連絡 7割 [推測 research/18]"},
+  "late_mama": {"if_after": 1140, "notice_p": 0.7, "notice_from": 930, "notice_to": 990,
+                "_src": "ママの帰宅が19時以降の日（出勤日の約14.5% [統計 第37表 共働きの妻]）に、7割は15:30〜16:30に連絡 [推測。パパと同じ7割]"},
+  "fever": {"p_day": 0.02, "winter_x": 2.0, "winter_months": [12, 1, 2], "second_day_p": 0.4, "carer_wife_p": 0.63, "call_from": 600, "call_to": 840,
+            "_src": "1日約2%・冬は2倍・妻63% [推測・計算 research/18]。呼び出しは 10〜14時 [推測]"},
+  "spoil": {"per_month": 2.0, "summer_x": 1.5, "summer_months": [6, 7, 8, 9], "cat_p": {"veg": 0.7, "other": 0.2, "meat": 0.1}, "shift_days": [1, 3],
+            "_src": "ファミリー月2回、6〜9月は1.5倍、表示より1〜3日早い [推測 research/18]"},
+  "sale": {"p_trip": 0.15, "cat_p": {"veg": 0.5, "meat": 0.5}, "grams": [600, 1200], "discount": [0.1, 0.3],
+           "_src": "買い物の日の15%、1〜2品が10〜30%引き [推測 research/18]"},
+  "weather": {
+    "rain_days":  [4.5, 5.2, 9.2, 9.5, 10.1, 11.6, 10.5, 7.9, 11.0, 10.5, 7.4, 5.2],
+    "sunshine_h": [193, 170, 175, 179, 180, 124, 151, 174, 127, 129, 150, 174],
+    "day_len_h":  [9.9, 10.8, 11.9, 13.1, 14.1, 14.6, 14.4, 13.6, 12.4, 11.2, 10.2, 9.7],
+    "surprise_rain_pct": [3.6, 5.0, 5.0, 5.4, 5.4, 7.2, 9.1, 9.1, 8.6, 5.9, 4.5, 3.2],
+    "false_alarm_p": 0.06,
+    "persistence": 0.4,
+    "_src": "東京の平年値（雨の日・日照）[統計 気象庁]、日の長さ [推測]、予報にない雨の月ごとの確率 [計算 research/18]、空振り6% [統計]、天気の続きやすさ0.4 [推測]"
+  },
+  "energy": {
+    "solar_kw": 5.0,
+    "clear_kwh_day": [17, 20, 23, 26, 27, 25, 26, 26, 21, 18, 16, 15],
+    "solar_scale": 1.134,
+    "battery_kwh": 6.0, "battery_kw": 3.0, "roundtrip": 0.85, "battery_start": 3.0,
+    "tariff": {"night": 24.0, "day": 30.0, "evening": 36.0, "basic_month": 600.0, "sell": 15.0},
+    "cpi_elec_2026": [120.0, 104.0, 104.4, 115.5, 121.7, 121.9, 122.3, 111.4, 109.3, 114.7, 114.7, 114.7],
+    "cpi_elec_base": 118.1,
+    "load_month_kwh": [686, 656, 608, 458, 381, 339, 408, 508, 494, 394, 394, 506],
+    "load_scale": 0.90,
+    "_src": "太陽光5kW・年約5,500kWh、蓄電池6.0kWh/3kW/往復85%、架空の時間帯別料金（夜24・昼30・夕36・基本600・売電15）[推測 research/18]。電気代指数2026年（11・12月は10月の値）[統計 CPI]。月ごとの使用量（戸建・夫婦と子）[統計 環境省 第6-1-1表]。晴れの日の発電量 [推測]"
+  },
+  "food": {
+    "charge_shortage": true,
+    "packs": {"veg": 250, "meat": 300, "other": 300},
+    "shelf_days": {"veg": 5, "meat": 3, "other": 7},
+    "yen_per_g": {"veg": 0.65, "meat": 1.9, "other": 1.1},
+    "recipe": {
+      "dinner":  {"veg": 350, "meat": 320, "other": 100},
+      "breakfast": {"veg": 50, "other": 200},
+      "lunch":   {"veg": 150, "meat": 80, "other": 100},
+      "sick_lunch": {"other": 100}
+    },
+    "quick_dinner_yen": 2400, "quick_dinner_veg": 100,
+    "out_dinner_yen": 4800,
+    "netsuper_fee": 330,
+    "lunch_out_yen": 500,
+    "const_day_yen": 1177,
+    "leftover_g": 250,
+    "plate_waste_g_day": 113,
+    "shop_buffer": 1.1, "shop_visibility": 0.6, "frozen_visibility": 0.3,
+    "freeze_days": 30,
+    "_src": "食費 月102,021円（外食23,383・中食13,485・野菜8,401・肉魚15,299）[統計 家計調査2025]。1食の量・単価・パック・日持ち [推測]。食べ残しと皮のむきすぎ 113g/日＝49.6g/人日×4人×(1-96/224) [計算]。const_day_yen は主食・菓子・飲料・調味料・昼の外食と中食の一定分（統計に合わせて調整）"
+  },
+  "chores": {
+    "breakfast": 25, "dinner_handmade": 70, "dinner_quick": 20, "lunch": 35, "sick_lunch": 15,
+    "cleaning": 41, "misc": 77,
+    "wash_setup": 5, "hang": 15, "fold": 15, "rewash": 20, "wet_dryer": 5, "freeze": 10, "dishwasher": 5,
+    "_src": "家事の合計 夫34＋妻206＝240分/日 [統計 社会生活基本調査2021]。中の配分 [推測]"
+  },
+  "laundry": {"indoor_min": 480, "fan_kw": 0.04, "fold_before": 1260, "_src": "[推測] 雨の時間の買い物は1回10分長い。部屋干しは扇風機を当てて8時間（根拠は 計画_設定と評価_2026-12-16.md の2章）。21時までに乾かなければ、たたむのは次の日"},
+  "shopping_min": {"rain_extra": 10, "wife": 45, "husband": 25, "conbini": 15},
+  "weekly": {
+    "dinner": ["handmade", "handmade", "handmade", "handmade", "quick", "out", "handmade"],
+    "shop_days": [0, 2, 4, 5],
+    "_src": "月〜木と日は手作り、金は中食、土は外食（週4回以上の手作りが好み）。買い物は月水金の帰りと土曜の朝（妻 約3.4日/週）[計算・推測]"
+  },
+  "prefs_yen": {"husband_early": 500, "late_dinner": 150, "dryer": 40, "indoor": 30, "quick_instead": 300, "wife_early": 500, "kid_task": 50, "husband_shop": 100, "netsuper": 0, "wet_smell_10min": 30,
+                "_src": "家族の好み（外干し好き・手作り好き・仕事は抜けたくない）を円に直した重み [推測]。wet_smell_10min は、雨で濡れた洗濯物を洗い直さず乾燥機だけにしたときの気になる度合い（におい・汚れ。雨に当たった10分ごとに30円）[推測]"},
+  "weights": {"yen_per_chore_min": 20, "yen_per_loss_g": 1.0,
+              "_src": "家事1分＝20円、食品ロス1g＝1円（買ったお金とは別のもったいなさ）[推測]"},
+  "ideal": {"elec_cut": 0.03, "food_month_yen": 92000, "chore_min_day": 215, "loss_g_person_day": 45, "persons": 4,
+            "elec_month_yen_baseline": null,
+            "_src": "家族の目標（17の最終方針・改訂9）。電気代は提案なしの3%減（12/15 指揮。明日の本当の発電を知っているときの上限が−3.2%のため。README）"},
+  "engine": {"futures": 10, "dt_min": 15, "horizon_days": 3, "food_horizon_days": 6, "min_gain_yen": 20,
+             "daily_horizon_days": 2, "daily_min_gain_yen": 5,
+             "_src": "未来10通り・試し走りは15分きざみ・先読み3日（食材は6日）・得が20円ぶん未満なら今のまま [推測・reviews/20]"}
+}

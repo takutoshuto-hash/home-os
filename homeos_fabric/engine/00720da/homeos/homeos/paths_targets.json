@@ -1,0 +1,13 @@
+{
+ "note": "P の目標と引き換え。数の名前は paths.weeks と agg が出す列（1週間あたり。kid_avg は仕事の日1日あたり）。relative=true は、その家の今までどおりからの差で決める目標。cost は {列: [幅, 向き]}（向き 1＝増えると悪い、-1＝減ると悪い）。",
+ "cost": {"kid_avg": [3, -1], "no_handmade": [0.5, 1], "food": [100, 1], "elec": [100, 1], "after21": [15, 1], "off_chore": [15, 1], "off_kid_min": [15, -1], "loss_g": [100, 1], "broken": [0.5, 1]},
+ "modes": {
+  "kid": {"label": "子どもとの時間 120分以上", "targets": [{"col": "kid_avg", "value": 120, "op": ">=", "width": 3}]},
+  "handmade": {"label": "手作りでない日 週1日まで", "targets": [{"col": "no_handmade", "value": 1, "op": "<=", "width": 0.5}]},
+  "food": {"label": "食費 週25,000円まで", "targets": [{"col": "food", "value": 25000, "op": "<=", "width": 100}]},
+  "after21": {"label": "21時より後に家事がある日 週0日", "targets": [{"col": "after21_days", "value": 0, "op": "<=", "width": 0.5}]},
+  "all": {"label": "4つ全部", "targets": [{"col": "kid_avg", "value": 120, "op": ">=", "width": 3}, {"col": "no_handmade", "value": 1, "op": "<=", "width": 0.5}, {"col": "food", "value": 25000, "op": "<=", "width": 100}, {"col": "after21_days", "value": 0, "op": "<=", "width": 0.5}]},
+  "time": {"label": "家事と買い物の時間 週120分減らす", "targets": [{"col": "time", "value": -120, "op": "<=", "width": 15, "relative": true}], "cost_add": {"time": [15, 1]}},
+  "money": {"label": "払ったお金 週1,000円減らす", "targets": [{"col": "paid", "value": -1000, "op": "<=", "width": 100, "relative": true}], "cost_add": {"time": [15, 1]}, "cost_drop": ["food", "elec"]}
+ }
+}

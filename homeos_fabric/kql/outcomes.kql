@@ -1,0 +1,17 @@
+// 【使わない】12/15 夕方に kql/clock.kql の ledger_live へ替えた。表 outcomes_live は Eventhouse に残してある。
+// 見込みと結果の表。python tools.py kqlfile kql/outcomes.kql で入れる（now.kql より先）。
+// 1行 = 段取りを変えた勧め1件。「このまま」と「勧めた行動」を、本当の天気と予定で、見込みと同じ日数だけ動かして比べた値。
+// 得 = このままの点数 − 勧めた行動の点数（円に直した合計。＋なら勧めのほうが良かった）。＋か0なら当たり、−なら外れ。
+// 見込みは recommendations_live から写すので、書く側は実際の値だけを渡す（homeos_live/outcomes.py）。
+
+.create-merge table outcomes_live (run_id:string, seq:long, household:string, day:long, minute:long, scene:string, ['title']:string,
+    chosen_label:string, horizon_days:real, exp_gain:real, act_gain:real, hit:bool, exp_delta:dynamic, act_delta:dynamic, method:string, checked_utc:datetime)
+
+.create-or-alter function with (folder="homeos", docstring="実際の値（act: score・elec_yen・food_yen・chore_min・shopping_min・loss_g・pref_yen の、このままとの差）から、見込みと並べた1行を作る")
+OutcomeRow(p_run:string, p_seq:long, act:dynamic, p_method:string) {
+    recommendations_live | where run_id == p_run and seq == p_seq and changed | take 1
+    | mv-apply o = options on (where tostring(o.key) == chosen | project d = o.delta)
+    | project run_id, seq, household = case(run_id startswith "home-single-", "single", run_id startswith "home-elderly-", "elderly", "family"),
+        day, minute, scene, ['title'], chosen_label, horizon_days, exp_gain = -toreal(d.score), act_gain = -toreal(act.score), hit = toreal(act.score) <= 0,
+        exp_delta = d, act_delta = act, method = p_method, checked_utc = now()
+}

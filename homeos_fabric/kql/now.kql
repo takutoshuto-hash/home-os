@@ -1,0 +1,95 @@
+// 画面の1ページ目「今」のための関数。python tools.py kqlfile kql/now.kql で入れる。いちばん新しいライブの実行だけを見る。
+// ノートブック nb_homeos_now がこれを読み、変わったときだけ Lakehouse の now_* の表に書く。
+
+.create-or-alter function with (folder="homeos_now", docstring="いちばん新しいライブの実行")
+NowRun() {
+    events | where run_id startswith "home-" | summarize arg_max(EventProcessedUtcTime, run_id)
+    | project run_id, hh = case(run_id startswith "home-single-", "single", run_id startswith "home-elderly-", "elderly", "family")
+}
+
+.create-or-alter function with (folder="homeos_now", docstring="今の家の状態（1行）")
+NowState() {
+    let run = toscalar(NowRun() | project run_id);
+    let ev = events | where run_id == run;
+    let met = ev | where event_type == "meter" | summarize arg_max(occurred_at, payload) | project k = 1, mt = occurred_at, m = payload;
+    let st = ev | where event_type == "house_state" | summarize arg_max(occurred_at, payload) | project k = 1, s = payload.summary;
+    let fc = ev | where event_type == "forecast" | summarize arg_max(occurred_at, payload) | project k = 1, ft = occurred_at, p = payload;
+    // 気象庁の発表があれば、その6時間ごとの確率と3時間ごとの天気だけを使う（家の式の値 rain_p は画面に出さない）。rain_p は 12/16 までの古い実行だけ
+    let rain_jma = fc | where isnotempty(p.jma) | extend h0 = (ft % 1440) / 60
+        | mv-apply b = p.jma.pop to typeof(dynamic) on (where toint(b[1]) > h0 | summarize rain_max = max(todouble(b[2])) / 100)
+        | mv-apply w = p.jma.wx to typeof(dynamic) on (where toint(w[1]) > h0 and (tostring(w[2]) contains "雨" or tostring(w[2]) contains "雪") | summarize rain_hour = min(toint(w[0])))
+        | project k, rain_max, rain_hour;
+    let rain = union rain_jma, (fc | where isempty(p.jma) | mv-expand with_itemindex = h rp = p.rain_p to typeof(real) | where h >= (ft % 1440) / 60 and h <= 21
+        | summarize rain_max = max(rp), rain_hour = min(iff(rp >= 0.5, toint(h), int(null))) by k);
+    let newest = ev | where event_type != "run_end" | summarize newest_t = max(occurred_at), newest_utc = max(EventProcessedUtcTime) | extend k = 1;
+    newest | join kind=leftouter met on k | join kind=leftouter st on k | join kind=leftouter rain on k
+    | extend dd = datetime(2026-01-01) + 1d * (toint(split(split(run, "-d")[1], "-")[0]) + toint(newest_t / 1440))
+    | project run_id = run, household = toscalar(NowRun() | project hh), newest_utc, day_label = strcat(monthofyear(dd), "月", dayofmonth(dd), "日"),
+        clock = format_timespan(totimespan((newest_t % 1440) * 1m), 'hh:mm'),
+        laundry = case(tostring(m.laundry) == "out", "外に干している", tostring(m.laundry) == "indoor", "部屋干し", tostring(m.laundry) == "wash", "洗っている",
+                       tostring(m.laundry) == "done", "片づいた", tostring(m.laundry) startswith "wet", "ぬれて待っている", "まだ"),
+        dinner = case(tostring(s.dinner) == "handmade", "手作り", tostring(s.dinner) == "quick", "簡単に", tostring(s.dinner) == "out", "外で", tostring(s.dinner) == "stock", "在庫で手作り", tostring(s.dinner)),
+        battery_kwh = todouble(m.soc), battery_cap = todouble(s.cap), solar_kwh = todouble(m.solar_kwh), elec_yen = todouble(m.elec_yen),
+        stock_g = todouble(s.stock_g), rain_max, rain_hour
+}
+
+.create-or-alter function with (folder="homeos_now", docstring="直近の変化（新しい順に8件）。勧めが出たものは、変化から勧めが表に入るまでの秒数つき")
+NowFeed() {
+    let run = toscalar(NowRun() | project run_id);
+    let recs = recommendations_live | where run_id == run
+        | project trigger_event_id, sec = datetime_diff('millisecond', written_utc, trigger_sent_utc) / 1000.0;
+    events | where run_id == run and event_type !in ("meter", "house_state", "run_start", "run_end", "button_pressed", "button_result", "observation")
+    | extend what = case(
+        event_type startswith "forecast" and isnotempty(payload.changed), strcat(iff(event_type == "forecast", "今日", "明日"), "の仮想の予報が「", iff(tobool(payload.changed['from'].rain), "雨", "雨なし"),
+            "」から「", iff(tobool(payload.changed['to'].rain), "雨", "雨なし"), "」に変わった"),
+        event_type == "forecast" and tobool(payload.observed), strcat("予報になかった雨が降り出した（", iff(tobool(payload.virtual), "家の雨センサー", "アメダス東京"), "）"),
+        event_type startswith "forecast" and isnotempty(payload.jma), strcat(iff(event_type == "forecast", "今日", "明日"), "の予報（気象庁 ", toint(substring(tostring(payload.jma.issued), 11, 2)), "時発表）: ", tostring(payload.jma.text)),
+        event_type == "forecast", strcat(iff(tobool(payload.virtual), "仮想の予報", "予報"), "が新しくなった（雨の確率 最大", tostring(toint(round(100 * toreal(array_sort_desc(array_slice(payload.rain_p, toint(payload.issued_at) / 60, 21))[0])))), "%）"),
+        event_type == "forecast_tomorrow", iff(tobool(payload.virtual), "明日の仮想の予報が出た", "明日の予報が出た"),
+        event_type == "late_notice", "パパ「今日は遅くなる。夕飯はいらない」",
+        event_type == "late_notice_mama", "ママ「今日は遅くなる」",
+        event_type == "school_call", "学校から「熱が出たのでお迎えに来てください」",
+        event_type == "fever_continues", "子どもの熱がまだ下がらない",
+        event_type == "drink_notice", "急な飲み会で、夕食がいらなくなった",
+        event_type == "guests_notice", strcat("子や孫が", tostring(payload.n), "人、夕食に来ることになった"),
+        event_type == "sale_bought", strcat("特売で", case(tostring(payload.cat) == "veg", "野菜", tostring(payload.cat) == "meat", "肉・魚", "食材"), "を", tostring(payload.g), "g 余分に買った"),
+        event_type == "food_spoiling", strcat(case(tostring(payload.cat) == "veg", "野菜", tostring(payload.cat) == "meat", "肉・魚", "食材"), tostring(payload.g), "g が傷みかけている"),
+        event_type == "shopping_done", strcat("買い物から帰った（", tostring(payload.yen), "円）"),
+        event_type == "laundry_hung_out", "洗濯物を外に干した",
+        event_type == "laundry_taken_in", strcat("洗濯物を取り込んだ", iff(tobool(payload.wet), "（ぬれた）", "")),
+        event_type == "dryer_started", "乾燥機を回した",
+        event_type)
+    | join kind=leftouter recs on $left.event_id == $right.trigger_event_id
+    | order by occurred_at desc, event_id desc | take 8
+    | serialize feed_no = row_number()
+    | project feed_no, clock = format_timespan(totimespan((occurred_at % 1440) * 1m), 'hh:mm'), what, sec
+}
+
+.create-or-alter function with (folder="homeos_now", docstring="今の実行の勧め（新しい順）。このままだと／こうすると、と返るまでの秒数")
+NowRecs() {
+    let run = toscalar(NowRun() | project run_id);
+    recommendations_live | where run_id == run
+    | mv-apply o = options on (summarize keep = take_anyif(tostring(o.text), tobool(o['default'])), act = take_anyif(tostring(o.text), tostring(o.key) == chosen),
+                                         d = take_anyif(o.delta, tostring(o.key) == chosen))
+    | order by seq desc | serialize rec_no = row_number()
+    | project rec_no, clock = format_timespan(totimespan(minute * 1m), 'hh:mm'), ['title'], chosen_label, changed,
+        keep_text = replace_string(tostring(split(keep, "。")[0]), "このままだと、", ""), act_text = iff(changed, tostring(split(act, "。")[0]), "このままでよい"),
+        d_food_yen = todouble(d.food_yen), d_elec_yen = todouble(d.elec_yen), d_chore_min = todouble(d.chore_min), d_loss_g = todouble(d.loss_g),
+        sec = datetime_diff('millisecond', written_utc, trigger_sent_utc) / 1000.0, written_utc
+}
+
+// 「比べた未来」の NowCompare は、列を差し替えられるように live_clock/compare_cols.py が作る
+
+.create-or-alter function with (folder="homeos_now", docstring="前の勧めは当たったか（同じ家族の、段取りを変えた勧めを新しい順に5件）。まだ先の日が来ていないものは 確かめ待ち")
+NowOutcome() {
+    let hh = toscalar(NowRun() | project hh);
+    recommendations_live | where changed and run_id startswith "home-"
+    | where case(run_id startswith "home-single-", "single", run_id startswith "home-elderly-", "elderly", "family") == hh
+    | summarize arg_max(written_utc, run_id, seq, ['title'], gain_yen, t) by day, minute, scene, clock_run = iff(run_id has '-clock-', run_id, '')
+    | top 5 by written_utc desc
+    | join kind=leftouter (LedgerRows() | project run_id, seq, exp_gain = expected_gain, act_gain = sim_gain, hit = sim_hit) on run_id, seq
+    | order by written_utc desc | serialize out_no = row_number()
+    | extend dd = datetime(2026-01-01) + 1d * (toint(split(split(run_id, "-d")[1], "-")[0]) + toint(t / 1440))      // 実行の名前の日 ＋ 何日目
+    | project out_no, at_label = strcat(monthofyear(dd), "/", dayofmonth(dd), " ", format_timespan(totimespan(minute * 1m), 'hh:mm')), ['title'],
+        exp_gain = coalesce(exp_gain, todouble(gain_yen)), act_gain, result = case(isnull(act_gain), "確かめ待ち", hit, "当たり", "外れ")
+}

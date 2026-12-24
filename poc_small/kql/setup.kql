@@ -1,0 +1,75 @@
+// 小さい版の Eventhouse 側（ObservedState と見張り役の判定）。
+// python fabric_tools.py kqlfile kql/setup.kql で入れる。空行で区切った1かたまりずつ実行する。
+// 数字は homeos_small/model.py と同じ（日の出7時・日の入り17時・5kW・冬の最大75%）。
+
+.create-or-alter function with (folder="homeos", docstring="雲の量を入れた発電の見込み kW（model.solar_kw と同じ式）")
+SolarExpectedKw(m:long, cloud:real) {
+    iff(m <= 420 or m >= 1020, 0.0, 5.0 * 0.75 * sin(pi() * (m - 420) / 600.0)) * (1.0 - 0.8 * cloud)
+}
+
+.create-or-alter function with (folder="homeos", docstring="電力メーターの観測（1実行分）")
+Meters(run:string) {
+    events
+    | where run_id == run and event_type == "meter_observed"
+    | project event_id, m = occurred_at, solar = todouble(payload.solar_kw),
+              load = todouble(payload.load_kw), laundry = tostring(payload.laundry)
+}
+
+.create-or-alter function with (folder="homeos", docstring="分 at の時点で分かっている家の状態（engine.ObservedState と同じ）")
+ObservedState(run:string, at:long) {
+    let ev = events | where run_id == run and occurred_at <= at;
+    let f = toscalar(ev | where event_type == "forecast_issued" | summarize arg_max(occurred_at, payload) | project payload);
+    let ratio = toscalar(ev | where event_type == "meter_observed" | top 12 by occurred_at
+        | extend e = SolarExpectedKw(occurred_at, todouble(f.cloud[occurred_at / 60])), g = todouble(payload.solar_kw)
+        | summarize e = sum(e), g = sum(g)
+        | project iff(isnull(e) or e < 0.5, 1.0, max_of(0.4, min_of(1.6, g / e))));
+    print minute = toscalar(ev | summarize max(occurred_at)),
+          laundry = toscalar(ev | where event_type == "meter_observed" | summarize arg_max(occurred_at, payload) | project tostring(payload.laundry)),
+          raining = toscalar(ev | where event_type == "rain_observed" | summarize arg_max(occurred_at, payload) | project tobool(payload.raining)),
+          away = toscalar(ev | where event_type == "schedule_updated" | summarize arg_max(occurred_at, payload) | project payload.away),
+          forecast = f,
+          solar_ratio = ratio
+}
+
+.create-or-alter function with (folder="homeos", docstring="見張り役の合図の候補。計画と冷却時間を見る判定は、推奨の表ができてからエンジン側で行う")
+DetectorTriggers(run:string) {
+    let met = Meters(run);
+    let cur = met | project at = m, laundry;   // その分のメーター＝その分の処理が終わったあとの洗濯の状態
+    let rain = events | where run_id == run and event_type == "rain_observed" and tobool(payload.raining) == true
+        | project event_id, m = occurred_at
+        | join kind=inner cur on $left.m == $right.at
+        | where laundry == "drying_out"
+        | project m, event_id, trigger = "rain_started", urgent = true, detail = "雨が降り出した";
+    let sched = events | where run_id == run and event_type == "schedule_updated"
+        | project event_id, m = occurred_at
+        | join kind=leftouter cur on $left.m == $right.at
+        | extend laundry = iff(isempty(laundry), "waiting", laundry)
+        | where laundry !in ("done", "drying_dryer")
+        | project m, event_id, trigger = "schedule_changed", urgent = false, detail = "家族の予定が変わった";
+    let fc = events | where run_id == run and event_type == "forecast_issued"
+        | project m = occurred_at, event_id, rain_p = payload.rain_p
+        | mv-expand with_itemindex = h p = rain_p to typeof(real)
+        | where h >= m / 60 and h <= 16
+        | summarize risk = max(p) by m, event_id
+        | project m, event_id, trigger = "forecast_issued", urgent = false, detail = strcat("雨の確率（今〜16時の最大）", round(risk, 2));
+    let anchors = met | where m % 60 == 0 and laundry in ("waiting", "waiting_dryer") | project am = m, event_id, k = 1;
+    let fcs = events | where run_id == run and event_type == "forecast_issued" | project issued = occurred_at, cloud = payload.cloud, k = 1;
+    let lastfc = anchors | join kind=inner fcs on k | where issued <= am | summarize arg_max(issued, cloud) by am, event_id;
+    let solar = lastfc | extend k = 1
+        | join kind=inner (met | project m, solar, k = 1) on k
+        | where m between ((am - 55) .. am)
+        | extend e = SolarExpectedKw(m, todouble(cloud[m / 60]))
+        | summarize n = count(), e = sum(e), g = sum(solar) by am, event_id
+        | where n >= 12
+        | extend r = iff(e < 0.5, 1.0, max_of(0.4, min_of(1.6, g / e)))
+        | where r < 0.6 or r > 1.5
+        | project m = am, event_id, trigger = "solar_off", urgent = false, detail = strcat("発電が予報の ", round(r, 2), " 倍");
+    union rain, sched, fc, solar
+    | order by m asc
+}
+
+// 推奨（ノートブックの司令塔が書く。仮想の家はこれを読んで行動する）
+.create-merge table recommendations (run_id:string, seq:long, minute:long, reason:string, trigger_event_id:string, trigger_sent_utc:datetime, apply:bool, plan:dynamic, text:string, changed:bool, compute_ms:long, top3:dynamic, decided_utc:datetime, written_utc:datetime)
+
+// 司令塔の動作記録（起動・終了・エラー）
+.create-merge table controller_log (at_utc:datetime, log_kind:string, detail:string)

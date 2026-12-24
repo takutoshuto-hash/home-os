@@ -1,0 +1,27 @@
+// 本物の時計の家（ノートブック nb_homeos_home）の記録と、見込みと結果の表。python tools.py kqlfile kql/clock.kql で入れる（now.kql より先）。
+
+// 家のノートブックの動作記録（start・resume・live・beat・weather・error・stop）。weather は、どの天気・予報をどこから入れたか
+.create-merge table home_log (at_utc:datetime, log_kind:string, detail:string)
+
+// 見込みと結果。1行 = 勧め1件。row の中の列と意味は homeos/README.md「見込みと結果の列」（homeos/ledger.py の COLS）
+.create-merge table ledger_live (run_id:string, seq:long, row:dynamic, written_utc:datetime)
+
+.create-or-alter function with (folder="homeos", docstring="見込みと結果（同じ勧めは新しいものだけ）。expected=見込み、actual=実際、sim=仮想の家だから出せる「この勧めだけを変えた」値")
+LedgerRows() {
+    ledger_live | summarize arg_max(written_utc, row) by run_id, seq
+    | project run_id, seq, household = tostring(row.household), ['date'] = todatetime(row['date']), day = tolong(row.day), minute = tolong(row.minute), scene = tostring(row.scene),
+        horizon_days = todouble(row.horizon_days), chosen = tostring(row.chosen), applied = tostring(row.applied), changed = tobool(row.changed), mixed = tobool(row.mixed),
+        expected_gain = todouble(row.expected_gain), expected_score = todouble(row.expected_score), expected_score_low = todouble(row.expected_score_low), expected_score_high = todouble(row.expected_score_high),
+        actual_score = todouble(row.actual_score), sim_gain = todouble(row.sim_gain), sim_in_range = tobool(row.sim_in_range), sim_hit = tobool(row.sim_hit), row, written_utc
+}
+
+// アメダス東京（44132）の10分ごとの生の値。1行 = 1つの観測の時刻。delay_min = 観測の時刻から Eventhouse に入るまで（途中から始めた日の、始める前の分は大きくなる）
+// 出典：気象庁ホームページ（https://www.jma.go.jp/）を加工して作成
+.create-or-alter function with (folder="homeos", docstring="アメダスの生の値と、入るまでの遅れ（同じ時刻は新しいものだけ）")
+Observations(run:string) {
+    events | where run_id == run and event_type == "observation"
+    | extend observed_at = todatetime(payload.observed_at), got = ingestion_time()
+    | summarize first_got = min(got), arg_max(got, payload) by observed_at
+    | project observed_at, rain_mm_10m = todouble(payload.rain_mm_10m), rain_station = iff(payload has 'rain_station', tostring(payload.rain_station), '東京'), sun_min_10m = todouble(payload.sun_min_10m), got_utc = first_got, delay_min = round((first_got - observed_at) / 1m, 1)
+    | order by observed_at asc
+}

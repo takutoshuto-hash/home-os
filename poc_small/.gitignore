@@ -1,0 +1,8 @@
+__pycache__/
+actions.jsonl
+*.jsonl
+fabric_local.json
+fabric_local_*.json
+fabric_auth_record.json
+notebook/last_job.txt
+results/

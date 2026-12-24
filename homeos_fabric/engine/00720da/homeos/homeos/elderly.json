@@ -1,0 +1,338 @@
+{
+ "_note": "老夫婦（高齢の夫婦・2人とも無職で日中は家にいる・戸建の持ち家・太陽光と蓄電池なし）。出典は research/16（老夫婦の列）と research/18。",
+ "household": "elderly",
+ "household_id": "elderly-01",
+ "works": false,
+ "has_dryer": false,
+ "_src_house": "戸建の持ち家 [統計 research/16: 戸建74.3%・持ち家95.7%]。太陽光は戸建でも7.9%なので付けない [統計]。乾燥機なし（外干し・部屋干し）[推測]",
+ "people": {
+  "husband": {
+   "_src": "無職・日中は家 [統計 仕事関連 夫3分/日]"
+  },
+  "wife": {
+   "_src": "無職・日中は家。買い物と夕食をする人 [統計 炊事 妻137分/日]"
+  }
+ },
+ "late": {
+  "eats_out_if_after": 1260,
+  "eats_out_p": 0.6,
+  "notice_p": 0.7,
+  "notice_from": 990,
+  "notice_to": 1050,
+  "_src": "21時以降の帰宅は出勤日の約19% [統計]。外で食べる割合 0.6・17時ごろの連絡 7割 [推測 research/18]"
+ },
+ "fever": {
+  "p_day": 0.0,
+  "winter_x": 2.0,
+  "winter_months": [
+   12,
+   1,
+   2
+  ],
+  "second_day_p": 0.4,
+  "carer_wife_p": 0.63,
+  "call_from": 600,
+  "call_to": 840,
+  "_src": "子どもが同居していないので起きない"
+ },
+ "spoil": {
+  "per_month": 2.0,
+  "summer_x": 1.5,
+  "summer_months": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "cat_p": {
+   "veg": 0.7,
+   "other": 0.2,
+   "meat": 0.1
+  },
+  "shift_days": [
+   1,
+   3
+  ],
+  "_src": "月2回、6〜9月は1.5倍、表示より1〜3日早い [推測 research/18]"
+ },
+ "sale": {
+  "p_trip": 0.15,
+  "cat_p": {
+   "veg": 0.5,
+   "meat": 0.5
+  },
+  "grams": [
+   300,
+   800
+  ],
+  "discount": [
+   0.1,
+   0.3
+  ],
+  "_src": "買い物の日の15%、10〜30%引き [推測 research/18]。2人なので量は300〜800g [推測]"
+ },
+ "guests": {
+  "p_day": 0.033,
+  "notice_from": 540,
+  "notice_to": 840,
+  "persons": [
+   2,
+   3
+  ],
+  "_src": "急な来客（子や孫が夕食に来る）。月1回 [推測 research/18 の追加案]＝1日0.033 [計算]。連絡は9〜14時、2〜3人 [推測]"
+ },
+ "weather": {
+  "rain_days": [
+   4.5,
+   5.2,
+   9.2,
+   9.5,
+   10.1,
+   11.6,
+   10.5,
+   7.9,
+   11.0,
+   10.5,
+   7.4,
+   5.2
+  ],
+  "sunshine_h": [
+   193,
+   170,
+   175,
+   179,
+   180,
+   124,
+   151,
+   174,
+   127,
+   129,
+   150,
+   174
+  ],
+  "day_len_h": [
+   9.9,
+   10.8,
+   11.9,
+   13.1,
+   14.1,
+   14.6,
+   14.4,
+   13.6,
+   12.4,
+   11.2,
+   10.2,
+   9.7
+  ],
+  "surprise_rain_pct": [
+   3.6,
+   5.0,
+   5.0,
+   5.4,
+   5.4,
+   7.2,
+   9.1,
+   9.1,
+   8.6,
+   5.9,
+   4.5,
+   3.2
+  ],
+  "false_alarm_p": 0.06,
+  "persistence": 0.4,
+  "_src": "東京の平年値（雨の日・日照）[統計 気象庁]、日の長さ [推測]、予報にない雨の月ごとの確率 [計算 research/18]、空振り6% [統計]、天気の続きやすさ0.4 [推測]"
+ },
+ "energy": {
+  "has_solar": false,
+  "solar_kw": 0.0,
+  "clear_kwh_day": [
+   17,
+   20,
+   23,
+   26,
+   27,
+   25,
+   26,
+   26,
+   21,
+   18,
+   16,
+   15
+  ],
+  "solar_scale": 1.0,
+  "battery_kwh": 0.0,
+  "battery_kw": 0.0,
+  "roundtrip": 0.85,
+  "battery_start": 0.0,
+  "tariff": {
+   "night": 24.0,
+   "day": 30.0,
+   "evening": 36.0,
+   "basic_month": 600.0,
+   "sell": 15.0
+  },
+  "cpi_elec_2026": [
+   120.0,
+   104.0,
+   104.4,
+   115.5,
+   121.7,
+   121.9,
+   122.3,
+   111.4,
+   109.3,
+   114.7,
+   114.7,
+   114.7
+  ],
+  "cpi_elec_base": 118.1,
+  "load_month_kwh": [
+   464,
+   445,
+   416,
+   323,
+   276,
+   250,
+   293,
+   354,
+   346,
+   284,
+   284,
+   353
+  ],
+  "load_scale": 0.563,
+  "_src": "太陽光・蓄電池なし。架空の時間帯別料金（ファミリーと同じ）[推測 research/18]。月ごとの使用量はいちばん少ない6月250〜多い1月464kWh [統計 環境省 第6-1-1表 夫婦・高齢]、間の月はファミリーの形 [推測]。年の量は戸建の4,456kWh [統計 第6-2-1表] に合わせて load_scale を決めた"
+ },
+ "food": {
+    "charge_shortage": true,
+  "packs": {
+   "veg": 200,
+   "meat": 200,
+   "other": 200
+  },
+  "shelf_days": {
+   "veg": 5,
+   "meat": 3,
+   "other": 7
+  },
+  "yen_per_g": {
+   "veg": 0.65,
+   "meat": 1.9,
+   "other": 1.1
+  },
+  "recipe": {
+   "dinner": {
+    "veg": 250,
+    "meat": 120,
+    "other": 80
+   },
+   "breakfast": {
+    "veg": 60,
+    "other": 150
+   },
+   "lunch": {
+    "veg": 120,
+    "meat": 50,
+    "other": 80
+   },
+   "sick_lunch": {
+    "other": 50
+   }
+  },
+  "quick_dinner_yen": 1400,
+  "quick_dinner_veg": 0,
+  "out_dinner_yen": 3500,
+  "netsuper_fee": 330,
+  "lunch_out_yen": 0,
+  "const_day_yen": 1495,
+  "leftover_g": 200,
+  "plate_waste_g_day": 56.7,
+  "shop_buffer": 1.1,
+  "shop_visibility": 0.6,
+  "frozen_visibility": 0.3,
+  "freeze_days": 30,
+  "init_fridge": {
+   "veg": 600,
+   "meat": 300,
+   "other": 500
+  },
+  "_src": "食費 月79,428円（外食7,290・中食11,611・野菜10,638・肉魚14,069）[統計 家計調査2025 高齢無職の夫婦]。2人分の量・パック [推測]。食べ残しと皮 56.7g/日＝49.6×2×(1-96/224) [計算]。const_day_yen は主食・飲料・外食などの一定分（統計に合わせて調整）"
+ },
+ "chores": {
+  "breakfast": 30,
+  "dinner_handmade": 80,
+  "dinner_quick": 15,
+  "lunch": 40,
+  "sick_lunch": 0,
+  "cleaning": 72,
+  "misc": 91,
+  "wash_setup": 5,
+  "hang": 15,
+  "fold": 15,
+  "rewash": 20,
+  "freeze": 10,
+  "dishwasher": 15,
+  "_src": "家事の合計 夫92＋妻260＝352分/日（炊事161・掃除72・洗濯48）[統計 社会生活基本調査2021]。中の配分 [推測]"
+ },
+ "laundry": {"indoor_min": 480, "fan_kw": 0.04, "fold_before": 1260, "_src": "[推測] 雨の時間の買い物は1回10分長い。部屋干しは扇風機を当てて8時間（根拠は 計画_設定と評価_2026-12-16.md の2章）。21時までに乾かなければ、たたむのは次の日"},
+ "shopping_min": {
+  "rain_extra": 10,
+  "wife": 60,
+  "husband": 30,
+  "conbini": 20
+ },
+ "weekly": {
+  "dinner": [
+   "handmade",
+   "handmade",
+   "handmade",
+   "handmade",
+   "handmade",
+   "quick",
+   "handmade"
+  ],
+  "shop_days": [
+   0,
+   2,
+   4
+  ],
+  "_src": "手作りが好み（土だけ中食）。歩いて週3回（月水金の10時）買い物 [指揮 12/15・妻 約3.4日/週 [計算 research/16]]。洗濯は毎日 [推測]"
+ },
+ "prefs_yen": {
+  "husband_early": 500,
+  "late_dinner": 150,
+  "dryer": 0,
+  "indoor": 30,
+  "quick_instead": 400,
+  "wife_early": 500,
+  "kid_task": 50,
+  "husband_shop": 100,
+  "netsuper": 800,
+  "_src": "手作りが好み（手作りの予定が惣菜になると400円ぶんの損）。歩いて買い物に行くのが好み（ネットスーパーで済ませると800円ぶんの損）[推測・指揮 12/15]"
+ },
+ "weights": {
+  "yen_per_chore_min": 20,
+  "yen_per_loss_g": 1.0,
+  "_src": "家事1分＝20円、食品ロス1g＝1円（買ったお金とは別のもったいなさ）[推測]"
+ },
+ "ideal": {
+  "elec_month_yen": 11000,
+  "elec_cut": 0.0,
+  "food_month_yen": 71000,
+  "chore_min_day": 320,
+  "loss_g_person_day": 45,
+  "persons": 2,
+  "elec_month_yen_baseline": null,
+  "_src": "老夫婦の目標（指揮 12/15）"
+ },
+ "engine": {
+  "futures": 10,
+  "dt_min": 15,
+  "horizon_days": 3,
+  "food_horizon_days": 6,
+  "min_gain_yen": 20,
+  "daily_horizon_days": 2,
+  "daily_min_gain_yen": 5,
+  "_src": "未来10通り・試し走りは15分きざみ・先読み3日（食材は6日）・得が20円ぶん未満なら今のまま [推測・reviews/20]"
+ }
+}

@@ -1,0 +1,31 @@
+// 知らせ（Activator）のための表と関数。python tools.py kqlfile kql/notify.kql で入れる。
+// Activator が「前に読んだ時刻」startTime と「今」endTime を渡してくる。
+// 12/15 の試し: 見本どおりの between はもちろん、> でも、同じ1行が毎分返り続けた。渡される時刻が秒までに切り捨てられ、行の時刻（小数の秒つき）より前になるため。
+// だから行の時刻も秒にそろえ（sec）、まだ終わっていない秒は次の回に回す。これで1行は1回だけ返る。
+
+// 月末の着地見込み（ノートブックが書く。method が「日割り（仮）」の行は、担当2の見込みに替わるまでの仮の値）
+.create-merge table landing_forecast (written_utc:datetime, household:string, household_ja:string, as_of:datetime, item:string, budget_yen:real, landing_keep_yen:real, landing_act_yen:real, over_yen:real, method:string)
+
+.create-or-alter function with (folder="homeos_notify", docstring="知らせる勧め。段取りを変える勧めだけ。同じ勧め（run_id＋seq）は最初の1回だけ")
+NotifyRecs(startTime:datetime, endTime:datetime) {
+    recommendations_live
+    | where run_id startswith "home-" and changed
+    | summarize arg_min(written_utc, *) by run_id, seq
+    | extend written_utc = bin(written_utc, 1s)
+    | where written_utc > startTime and written_utc < bin(endTime, 1s)
+    | project written_utc, rec_id = strcat(run_id, "#", seq),
+              clock = format_timespan(totimespan(minute * 1m), 'hh:mm'), ['title'], chosen_label, message
+}
+
+.create-or-alter function with (folder="homeos_notify", docstring="月末の着地が予算を超える見込み。同じ家族・同じ月は最初の1回だけ")
+NotifyLanding(startTime:datetime, endTime:datetime) {
+    landing_forecast
+    | where over_yen > 0
+    | extend month = startofmonth(as_of), line = strcat(item, "は予算を", tostring(tolong(over_yen)), "円超える見込み（予算", tostring(tolong(budget_yen)), "円、着地", tostring(tolong(landing_keep_yen)), "円）")
+    | order by written_utc asc, over_yen desc
+    | summarize detail = strcat_array(make_list(line), "、"), method = take_any(method) by household, household_ja, month, as_of, written_utc
+    | summarize arg_min(written_utc, *) by household, month
+    | extend written_utc = bin(written_utc, 1s)
+    | where written_utc > startTime and written_utc < bin(endTime, 1s)
+    | project written_utc, household_ja, month_label = strcat(datetime_part("month", month), "月"), detail, method
+}

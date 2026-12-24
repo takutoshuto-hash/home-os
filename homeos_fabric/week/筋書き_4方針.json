@@ -1,0 +1,7 @@
+{
+ "note": "1週間の実演（仮想の時計）。家族会議は日曜10時、方針は月曜から。出来事は暦（種5）にあるものと、特売だけボタン。",
+ "household": "family", "seed": 5, "day": 52, "days": 7,
+ "meetings": [{"day": 0, "time": "10:00", "from_in_days": 1,
+               "form": {"priority": "family_time", "habit": "", "extra": "1000", "easy": "2", "reason": "実演"}}],
+ "press": [{"day": 5, "time": "16:00", "button": "sale"}]
+}

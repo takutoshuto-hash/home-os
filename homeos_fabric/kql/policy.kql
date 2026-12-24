@@ -1,0 +1,30 @@
+// 家族会議: 方針の変更・1日ごとの実績・知識の表。形の説明は 方針の受け口_2026-12-15.md
+// もとは events（policy_changed・policy_result・day_result）と recommendations_live の context（five・policy）。別の表には写さない。
+
+.create-or-alter function with (folder="homeos", docstring="平日の提案の5つの表示（1行＝1つの提案）。どれも今の状況からの見込みで、実績ではない。空の項目は、計算していないもの")
+RecFive(p_run:string) {
+    recommendations_live | where run_id == p_run | extend f = context.five, p = context.policy
+    | project seq, day, minute, scene, changed, what = tostring(f.what), todo = tostring(f['do']), why = tostring(f.why), yen = todouble(f.effect.yen), time_min = todouble(f.effect.time_min),
+        plan = tostring(f.effect.plan), life = tostring(f.life), horizon_days, futures, policy_no = tolong(p.no), priority = tostring(p.priority)
+    | order by seq asc
+}
+
+.create-or-alter function with (folder="homeos", docstring="方針の変更の一覧（1行＝1回の変更。全部の項目が入る）")
+PolicyChanges(p_run:string) {
+    events | where run_id == p_run and event_type == "policy_changed"
+    | summarize take_any(payload, ingested_at), got = min(ingestion_time()) by policy_id = event_id
+    | join kind=leftouter (events | where run_id == p_run and event_type == "policy_result" | summarize take_any(payload) by event_id
+        | project policy_id = tostring(payload.policy_id), ok = tobool(payload.ok), why = tostring(payload.why), policy_no = tolong(payload.policy_no), applied_t = tolong(payload.applied_t)) on policy_id
+    | project policy_id, policy_no, changed_utc = todatetime(ingested_at), decided_at = tostring(payload.decided_at), from_date = substring(tostring(payload.from_date), 0, 10), reason = tostring(payload.reason),
+        keep = payload.keep, priority = tostring(payload.priority.what), habits = payload.habits, goals = payload.goals, wishes = payload.wishes, allow = payload.allow, ok, why, applied_t
+    | order by changed_utc asc
+}
+
+.create-or-alter function with (folder="homeos", docstring="1日ごとの実績（1行＝1日）。warm は、ライブの前に早送りで暮らした日。仮想の家の実績で、本物の家庭の記録ではない")
+DayResults(p_run:string) {
+    events | where run_id == p_run and event_type == "day_result" | summarize take_any(payload) by event_id
+    | project ['date'] = substring(tostring(payload['date']), 0, 10), weekday = tolong(payload.weekday), workday = tobool(payload.workday), warm = tobool(payload.warm), policy_no = tolong(payload.policy_no),
+        elec_yen = todouble(payload.elec_yen), food_yen = todouble(payload.food_yen), chore_min = todouble(payload.chore_min), shopping_min = todouble(payload.shopping_min), solar_kwh = todouble(payload.solar_kwh),
+        loss_g = todouble(payload.loss_g), dinner = tostring(payload.dinner), wet = tolong(payload.wet), kid_min = todouble(payload.kid_min), chores_end = todouble(payload.chores_end), dinner_at = todouble(payload.dinner_at)
+    | order by ['date'] asc
+}

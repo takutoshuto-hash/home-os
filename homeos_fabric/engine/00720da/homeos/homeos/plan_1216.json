@@ -1,0 +1,34 @@
+{
+  "_note": "12/16 の本作業で使う値。結果を見る前に決めて commit した。ただし、簡単な料理の日数（easy_dinners）と「今のまま」の線の直し（others_ok）は除く。この2つは、開発用の結果を見たあとに決めた（説明は 計画_設定と評価_2026-12-16.md）。[推測]=こちらで決めた値、[統計]=公表値、[計算]=公表値からの計算、[仮]=担当1の調べを待って差し替える値",
+  "money": {"charge_shortage": true, "_src": "材料が足りない分は、どの計算でも必ず払う。食費の統計への合わせ直しはしない"},
+  "rain_shopping": {"extra_min": 10, "sensitivity": [0, 20], "_src": "[推測] 雨の時間に買い物へ出ると、1回10分長い（傘・荷物・足元）。根拠になる統計は見つからなかった"},
+  "indoor_dry": {"dry_min": 480, "fan_kw": 0.04, "fold_before": 1260, "sensitivity_dry_min": [360, 600],
+                 "_src": "[推測] 扇風機を当てた部屋干しで8時間。4.5kgを扇風機で7時間5分・6.3円（東京電力の実験、家電Watch 2010-05-26）と、4kg・20℃・湿度70%の扇風機で10時間後も約2割残る（パナソニック）の間。電気は 6.3円÷22円/kWh÷7.08時間"},
+  "forecast": {
+    "rain_day_mm": 1.0, "rain_hour_mm": 0.5,
+    "hit_pct_month": [92, 89, 89, 88, 88, 84, 80, 80, 81, 87, 90, 93],
+    "rain_day_month": [4.5, 5.2, 9.2, 9.5, 10.1, 11.6, 10.5, 7.9, 11.0, 10.5, 7.4, 5.2],
+    "day_ahead": {"miss": 5.5, "false": 7.2}, "today_5": {"miss": 4.2, "false": 7.5}, "today_11": null, "two_ahead": {"miss": 8.3, "false": 6.0},
+    "shift_sd_h": {"two_ahead": 3, "day_ahead": 2, "today": 1}, "false_block_h": [3, 8],
+    "cloud_sd_day": {"two_ahead": 0.25, "day_ahead": 0.2, "today": 0.12}, "cloud_sd_hour": 0.08, "temp_max_rmse": {"two_ahead": 2.0, "day_ahead": 1.45, "today": 1.25},
+    "known_unforecast_rain": "start", "check_seeds": 20, "check_within_pt": 2.0,
+    "_src": "見逃し・空振り・最高気温の誤差は、東京地方の2020〜2025年の6年平均（two_ahead=17時発表の明後日 0〜24時、day_ahead=17時発表の明日 0〜24時、today_5=5時発表の今日 5〜24時） [統計 気象庁、research/data/yoho_atari_gu_ai_tokyo_jma.csv]。月の配分は関東甲信の適中率の例年値、雨の日数は平年値 [統計]。11時発表の公表値は無いので5時と同じ。時刻のずれ・空振りの長さ・雲の誤差は[推測]"
+  },
+  "decide": {
+    "futures": 10, "meeting_futures": 20,
+    "keep": {"dinner_by": 1230, "stop_at": 1410, "late_days": 1, "food_week": 25000, "easy_dinners": 2}, "extra_week_yen": 1000,
+    "policies": {"family_time": {"target": "kid_short_min", "width": 15}, "enjoy_food": {"target": "no_relaxed_cook", "width": 0.5},
+                 "save_money": {"target": "yen", "width": 100}, "easy_evening": {"target": "after21_min", "width": 15}},
+    "same": {"yen": 100, "min": 5}, "stay_unless": {"yen": 100, "min": 15, "others_ok": true},
+    "_src": "others_ok=お金か時間だけの理由で変えるときは、ほかの3つの方針の目標も幅より悪くならないことを条件にする。easy_dinners=簡単な料理と惣菜の夕食は、週（平日）に何日まで。既定は2日（金曜の惣菜を含む。好み「週4回以上の手作り」から）で、家族が会議で変えられる。null＝制限なし。この2つは 12/16 に開発用の種で6通りを比べて決めた（計画の8章）。守る条件と譲れる範囲は week_trial_plan2.md と同じ。幅は[推測]"
+  },
+  "knowledge": {
+    "one_change": {"shop": [1, 2, 3, 5, 6, 7], "look": ["guess", "count"], "freeze": ["sale", "meat"], "sale": ["skip", "buy_less"], "handmade": [1, 2, 3, 4, 6],
+                   "late_cook": [true], "dry": ["indoor", "dryer"], "battery": ["no_night", "evening", "night_full"]},
+    "calendars": ["2025", "2026"], "seeds": [1, 2, 3, 4, 5], "styles_1000": {"calendar": "2026", "seed": 1}, "families_45": {"calendar": "2026", "seeds": [1, 2, 3]},
+    "agree_min": 9, "small_year": {"food_yen": 1200, "elec_yen": 1200, "home_min": 365, "loss_g": 1460}
+  },
+  "week": {"order": [["2026", 1], ["2026", 2], ["2026", 3], ["2026", 4], ["2026", 5], ["2025", 1], ["2025", 2], ["2025", 3], ["2025", 4], ["2025", 5]],
+           "warm_days": 14, "policy": "family_time", "others": ["enjoy_food", "save_money", "easy_evening"]},
+  "never_seeds": [901, 902, 903, 904, 905]
+}

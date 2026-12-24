@@ -1,0 +1,7 @@
+{
+ "tenant_id": "<あなたの Microsoft Entra テナント ID>",
+ "login_hint": "<サインインに使うアカウント（省略可）>",
+ "workspace_name": "<新しく作るワークスペースの名前。例: HomeOS-test>",
+ "eventhub_namespace": "",
+ "eventhub_name": ""
+}

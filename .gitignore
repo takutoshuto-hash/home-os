@@ -1,0 +1,8 @@
+# 手元の接続の設定とサインインの記録（公開しない）
+poc_small/fabric_local.json
+poc_small/fabric_local_*.json
+poc_small/fabric_auth_record.json
+__pycache__/
+*.pyc
+_cache/
+last_job.txt

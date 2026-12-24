@@ -1,0 +1,78 @@
+// Home OS 本番（ライブの1日）の Eventhouse 側。3つの家族（ファミリー・独身・老夫婦）で同じ。表 events は小さい版と同じもの（Eventstream es_homeos の宛先）を使う。
+// python tools.py kqlfile kql/setup.kql で入れる。空行で区切った1かたまりずつ実行する（小さい版の道具と同じ）。
+// 規則は homeos_live/triggers.py と同じ。変えるときは両方を変え、tests と tools.py check-triggers で確かめる。
+// 予約語に注意（小さい版のつまずき4）: kind・latest は列名・変数名に使わない。
+// 表は関数より先に作る（関数が表を使うので。12/22 に新しいワークスペースで作り直したとき、表が後ろにあって止まった）。
+
+// 勧め（ノートブックの司令塔 nb_homeos_live が書く。仮想の家はこれを読んで行動する）
+.create-merge table recommendations_live (run_id:string, seq:long, t:long, day:long, minute:long, scene:string, no:long, title:string, trigger_event_id:string, trigger_sent_utc:datetime, chosen:string, chosen_label:string, changed:bool, gain_yen:real, win_rate:real, message:string, options:dynamic, context:dynamic, horizon_days:real, futures:long, compute_ms:long, decided_utc:datetime, written_utc:datetime)
+
+// 司令塔の動作記録（小さい版と同じ表。無ければ作る）
+.create-merge table controller_log (at_utc:datetime, log_kind:string, detail:string)
+
+.create-or-alter function with (folder="homeos_live", docstring="家の状態の要約（house_state）。5分ごと、見えていることが出たときだけ届く")
+LiveStates(run:string) {
+    events
+    | where run_id == run and event_type == "house_state"
+    | project t = occurred_at, state_event_id = event_id, s = payload.summary,
+              n_events = tolong(payload.n_events), ingested_at
+}
+
+.create-or-alter function with (folder="homeos_live", docstring="場面のきっかけの候補（t・event_id・scene）。計画の細かい判定と、同じ日に2回出さない判定はノートブックの scenes.Watcher")
+SceneTriggers(run:string) {
+    let ev = events | where run_id == run;
+    let st = ev | where event_type == "house_state" | project t = occurred_at, s = payload.summary;
+    let obs = ev
+        | where event_type in ("forecast", "forecast_tomorrow", "late_notice", "late_notice_mama",
+                               "school_call", "fever_continues", "food_spoiling", "sale_bought",
+                               "drink_notice", "guests_notice")
+        | project t = occurred_at, event_id, event_type, p = payload
+        | join kind=inner st on t
+        | project-away t1;
+    let daily = obs | where event_type == "forecast" and tolong(p.issued_at) == 300
+        | project t, event_id, scene = "daily";
+    let rain = obs | where event_type == "forecast"
+        | where tostring(s.laundry) == "out" or (tostring(s.laundry) in ("none", "wash") and tostring(s.method) == "outdoor")
+        | mv-expand with_itemindex = h rp = p.rain_p to typeof(real)
+        | where h >= (t % 1440) / 60 and h < 17 and rp >= 0.5
+        | summarize by t, event_id
+        | extend scene = "rain";
+    let change = obs | where event_type in ("forecast", "forecast_tomorrow") and isnotempty(p.changed) | project t, event_id, scene = "forecast_change";
+    let fever = obs | where event_type in ("school_call", "fever_continues") | project t, event_id, scene = "fever";
+    let late = obs | where event_type == "late_notice" | project t, event_id, scene = "late";
+    let late_mama = obs | where event_type == "late_notice_mama" | project t, event_id, scene = "late_mama";
+    let spoil = obs | where event_type == "food_spoiling" | project t, event_id, scene = "food_spoil";
+    let sale = obs | where event_type == "sale_bought" | project t, event_id, scene = "food_sale";
+    let battery = obs | where event_type == "forecast_tomorrow" and todouble(s.soc) < 0.6 * todouble(s.cap)
+        | project t, event_id, scene = "battery";
+    let drink = obs | where event_type == "drink_notice" | project t, event_id, scene = "drink";
+    let guests = obs | where event_type == "guests_notice"
+        | where tostring(s.dinner) == "handmade" and tobool(s.dinner_done) == false
+        | project t, event_id, scene = "guests";
+    union daily, rain, change, fever, late, late_mama, spoil, sale, battery, drink, guests
+    | order by t asc, event_id asc
+}
+
+.create-or-alter function with (folder="homeos_live", docstring="ライブの1日の流れ: きっかけ → 勧め。秒数つき（記事の図3・Power BI のライブの画面）")
+LiveTimeline(run:string) {
+    recommendations_live
+    | where run_id == run
+    | extend sec_to_decide = datetime_diff('millisecond', decided_utc, trigger_sent_utc) / 1000.0,
+             sec_to_table = datetime_diff('millisecond', written_utc, trigger_sent_utc) / 1000.0,
+             clock = strcat(format_timespan(totimespan(minute * 1m), 'hh:mm'))
+    | project day, clock, scene, ['title'], chosen_label, changed, gain_yen, win_rate, message,
+              sec_to_decide, sec_to_table, compute_ms, trigger_event_id
+    | order by day asc, clock asc
+}
+
+.create-or-alter function with (folder="homeos_live", docstring="15分ごとの電気と蓄電池（meter）。Power BI のライブの画面")
+LiveMeter(run:string) {
+    events
+    | where run_id == run and event_type == "meter"
+    | project t = occurred_at, clock = format_timespan(totimespan((occurred_at % 1440 + 5) * 1m), 'hh:mm'),
+              soc = todouble(payload.soc), solar_kwh = todouble(payload.solar_kwh), load_kwh = todouble(payload.load_kwh),
+              buy_kwh = todouble(payload.buy_kwh), sell_kwh = todouble(payload.sell_kwh), elec_yen = todouble(payload.elec_yen),
+              laundry = tostring(payload.laundry)
+    | order by t asc
+}
+
