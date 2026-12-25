@@ -3,7 +3,7 @@
 Microsoft Fabric で、仮想の家庭の「時間とお金」を経営する仕組みです。
 Zenn の Microsoft Fabric 記事投稿コンテストの応募記事のコードと手順を置いています。
 
-記事: <記事の URL を入れる>
+記事: https://zenn.dev/takutoshuto/articles/89b04cf2429644
 
 登場する家庭は仮想の家庭で、数字はすべてシミュレーションの結果です。実在の家庭の記録は入っていません。
 
